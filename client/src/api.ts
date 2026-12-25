@@ -34,6 +34,8 @@ export const api = {
   pin: (todo: Todo) => request<void>(`/api/todos/${todo.id}/pin`, 'POST'),
   unpin: (todo: Todo) => request<void>(`/api/todos/${todo.id}/unpin`, 'POST'),
   remove: (todo: Todo) => request<void>(`/api/todos/${todo.id}`, 'DELETE'),
+  // Includes pinned and archived todos.
+  removeAll: () => request<void>('/api/todos', 'DELETE'),
   gatewayInfo: () => request<ServiceInfo>('/info'),
   apiInfo: () => request<ServiceInfo>('/api/info'),
 }

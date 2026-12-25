@@ -74,6 +74,12 @@ export default function App() {
     }
   }
 
+  function clearAll() {
+    if (window.confirm('Delete all todos, including pinned and archived ones? This cannot be undone.')) {
+      void sync(api.removeAll)
+    }
+  }
+
   const remaining = data?.active.filter((t) => !t.completedAt).length ?? 0
 
   return (
@@ -161,6 +167,12 @@ export default function App() {
             ))}
           </ul>
         </details>
+      )}
+
+      {data && data.active.length + data.archived.length > 0 && (
+        <button type="button" className="remove clear" onClick={clearAll}>
+          Clear all todos
+        </button>
       )}
 
       {data && (

@@ -1,12 +1,13 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi, type Mock } from 'vitest'
 import type { Todo } from './api'
 import App from './App'
 
 let todos: Todo[]
 let calls: string[]
 let down: boolean
+let confirm: Mock<(message?: string) => boolean>
 
 const todo = (id: number, title: string, rest: Partial<Todo> = {}): Todo => ({
   id,
@@ -46,6 +47,10 @@ function fakeFetch(url: string, init: RequestInit = {}): Promise<Response> {
     todos.push(created)
     return Promise.resolve(Response.json(created, { status: 201 }))
   }
+  if (method === 'DELETE' && pathname === '/api/todos') {
+    todos = []
+    return Promise.resolve(new Response(null, { status: 204 }))
+  }
   const id = Number(pathname.split('/').at(-1))
   if (method === 'DELETE') {
     todos = todos.filter((t) => t.id !== id)
@@ -62,6 +67,8 @@ beforeEach(() => {
   calls = []
   down = false
   vi.stubGlobal('fetch', vi.fn(fakeFetch))
+  confirm = vi.fn(() => true)
+  vi.stubGlobal('confirm', confirm)
 })
 afterEach(() => {
   cleanup()
@@ -229,4 +236,78 @@ test('says so when the API cannot be reached, and keeps what was typed', async (
 
   expect((await screen.findByRole('alert')).textContent).toContain('Can’t reach the API')
   expect(input.value).toBe('Buy milk')
+})
+
+const activePinnedAndArchived = () => {
+  const done = '2026-01-02T00:00:00Z'
+  return [
+    todo(1, 'Buy milk'),
+    todo(2, 'Call mum', { pinned: true }),
+    todo(3, 'Pay rent', { completedAt: done, archivedAt: done }),
+  ]
+}
+
+test('clears all todos after confirming, and keeps what was typed', async () => {
+  todos = activePinnedAndArchived()
+  render(<App />)
+  const title = screen.getByLabelText<HTMLInputElement>('New todo')
+  const dueDate = screen.getByLabelText<HTMLInputElement>('Due date')
+  fireEvent.change(dueDate, { target: { value: '2026-03-10' } })
+  await userEvent.type(title, 'Water plants')
+  await userEvent.click(await screen.findByRole('button', { name: 'Clear all todos' }))
+
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Clear all todos' })).toBeNull())
+  expect(screen.queryAllByRole('listitem')).toEqual([])
+  expect(screen.queryByText(/^Archived/)).toBeNull()
+  expect(confirm.mock.calls).toEqual([
+    ['Delete all todos, including pinned and archived ones? This cannot be undone.'],
+  ])
+  expect(calls).toEqual(['DELETE /api/todos'])
+  expect(title.value).toBe('Water plants')
+  expect(dueDate.value).toBe('2026-03-10')
+})
+
+test('keeps all todos when clearing is cancelled', async () => {
+  confirm.mockReturnValue(false)
+  todos = activePinnedAndArchived()
+  render(<App />)
+  const clear = await screen.findByRole('button', { name: 'Clear all todos' })
+  const requests = vi.mocked(fetch).mock.calls.length
+  await userEvent.click(clear)
+
+  expect(confirm).toHaveBeenCalledOnce()
+  expect(vi.mocked(fetch).mock.calls.length).toBe(requests)
+  expect(screen.getByText('Buy milk')).toBeTruthy()
+  expect(screen.getByText('Call mum')).toBeTruthy()
+  expect(screen.getByText('Pay rent')).toBeTruthy()
+})
+
+test('shows no clear button while loading or without todos', async () => {
+  render(<App />)
+  expect(screen.queryByRole('button', { name: 'Clear all todos' })).toBeNull()
+
+  await screen.findByText('Nothing left to do')
+  expect(screen.queryByRole('button', { name: 'Clear all todos' })).toBeNull()
+})
+
+test('shows the clear button outside the archived section when only archived todos exist', async () => {
+  todos = activePinnedAndArchived().filter((t) => t.archivedAt !== null)
+  render(<App />)
+
+  const clear = await screen.findByRole('button', { name: 'Clear all todos' })
+  expect(clear.closest('details')).toBeNull()
+})
+
+test('says so when clearing fails, and keeps the todos', async () => {
+  todos = activePinnedAndArchived()
+  render(<App />)
+  const clear = await screen.findByRole('button', { name: 'Clear all todos' })
+  down = true
+  await userEvent.click(clear)
+
+  expect((await screen.findByRole('alert')).textContent).toContain('DELETE /api/todos returned 502')
+  expect(screen.getByText('Buy milk')).toBeTruthy()
+  expect(screen.getByText('Call mum')).toBeTruthy()
+  expect(screen.getByText('Pay rent')).toBeTruthy()
+  expect(clear.isConnected).toBe(true)
 })
