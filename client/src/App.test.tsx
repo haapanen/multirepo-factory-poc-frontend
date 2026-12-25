@@ -9,9 +9,9 @@ let people: Person[]
 let calls: string[]
 let down: boolean
 
-const todo = (id: number, title: string, rest: Partial<Todo> = {}): Todo => ({
+const todo = (id: number, text: string, rest: Partial<Todo> = {}): Todo => ({
   id,
-  title,
+  text,
   createdAt: '2026-01-01T00:00:00Z',
   completedAt: null,
   archivedAt: null,
@@ -59,7 +59,7 @@ function fakeFetch(url: string, init: RequestInit = {}): Promise<Response> {
     return Promise.resolve(new Response(null, { status: 204 }))
   }
   if (method === 'POST') {
-    const created = todo(todos.length + 1, body.title, { dueDate: body.dueDate ?? null })
+    const created = todo(todos.length + 1, body.text, { dueDate: body.dueDate ?? null })
     todos.push(created)
     return Promise.resolve(Response.json(created, { status: 201 }))
   }
@@ -94,7 +94,7 @@ test('adds a todo and clears the input', async () => {
 
   expect(await screen.findByRole('checkbox', { name: 'Buy milk' })).toBeTruthy()
   expect(input.value).toBe('')
-  expect(calls).toEqual(['POST /api/todos {"title":"Buy milk"}'])
+  expect(calls).toEqual(['POST /api/todos {"text":"Buy milk"}'])
 })
 
 test('adds a todo with a due date and clears both inputs', async () => {
@@ -108,7 +108,7 @@ test('adds a todo with a due date and clears both inputs', async () => {
   expect(screen.getByRole('checkbox', { name: 'Buy milk' })).toBeTruthy()
   expect(title.value).toBe('')
   expect(dueDate.value).toBe('')
-  expect(calls).toEqual(['POST /api/todos {"title":"Buy milk","dueDate":"9999-12-31"}'])
+  expect(calls).toEqual(['POST /api/todos {"text":"Buy milk","dueDate":"9999-12-31"}'])
 })
 
 test('shows no date for a todo added without one', async () => {
@@ -118,7 +118,7 @@ test('shows no date for a todo added without one', async () => {
 
   await screen.findByRole('checkbox', { name: 'Buy milk' })
   expect(screen.queryByText(/due/i)).toBeNull()
-  expect(calls).toEqual(['POST /api/todos {"title":"Buy milk"}'])
+  expect(calls).toEqual(['POST /api/todos {"text":"Buy milk"}'])
 })
 
 // At both times it is 10 March locally but another day in UTC.
@@ -153,7 +153,7 @@ test('completes a todo and updates the count', async () => {
   await userEvent.click(screen.getByRole('checkbox', { name: 'Buy milk' }))
 
   expect(await screen.findByText('Nothing left to do')).toBeTruthy()
-  expect(calls).toEqual(['PUT /api/todos/1 {"title":"Buy milk","completed":true}'])
+  expect(calls).toEqual(['PUT /api/todos/1 {"text":"Buy milk","completed":true}'])
 })
 
 test('deletes a todo', async () => {
@@ -222,6 +222,7 @@ test('reopens an archived todo', async () => {
 
   expect(await screen.findByRole('checkbox', { name: 'Buy milk' })).toBeTruthy()
   expect(screen.queryByText(/^Archived/)).toBeNull()
+  expect(calls).toEqual(['PUT /api/todos/1 {"text":"Buy milk","completed":false}'])
 })
 
 const shownAssignee = (title: string) =>

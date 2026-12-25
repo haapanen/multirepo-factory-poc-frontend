@@ -1,6 +1,6 @@
 export interface Todo {
   id: number
-  title: string
+  text: string
   createdAt: string
   completedAt: string | null
   archivedAt: string | null
@@ -34,10 +34,10 @@ async function request<T>(url: string, method = 'GET', body?: unknown): Promise<
 export const api = {
   list: (archived: boolean) => request<Todo[]>(`/api/todos?archived=${archived}`),
   // An empty due date is left out of the body: the API rejects an empty string.
-  create: (title: string, dueDate: string) =>
-    request<Todo>('/api/todos', 'POST', { title, dueDate: dueDate || undefined }),
+  create: (text: string, dueDate: string) =>
+    request<Todo>('/api/todos', 'POST', { text, dueDate: dueDate || undefined }),
   setCompleted: (todo: Todo, completed: boolean) =>
-    request<Todo>(`/api/todos/${todo.id}`, 'PUT', { title: todo.title, completed }),
+    request<Todo>(`/api/todos/${todo.id}`, 'PUT', { text: todo.text, completed }),
   pin: (todo: Todo) => request<void>(`/api/todos/${todo.id}/pin`, 'POST'),
   unpin: (todo: Todo) => request<void>(`/api/todos/${todo.id}/unpin`, 'POST'),
   remove: (todo: Todo) => request<void>(`/api/todos/${todo.id}`, 'DELETE'),

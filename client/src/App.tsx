@@ -43,7 +43,7 @@ function AssigneeSelect(props: { todo: Todo; people: Person[]; onPick: (personId
   const { todo, people, onPick } = props
   return (
     <select
-      aria-label={`Assign ${todo.title}`}
+      aria-label={`Assign ${todo.text}`}
       value={assigneeOf(todo, people)?.id ?? ''}
       onChange={(e) => onPick(e.target.value === '' ? null : Number(e.target.value))}
     >
@@ -65,7 +65,7 @@ function Assignee({ todo, people }: { todo: Todo; people: Person[] }) {
 export default function App() {
   const [data, setData] = useState<Data>()
   const [error, setError] = useState<string>()
-  const [title, setTitle] = useState('')
+  const [text, setText] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [personName, setPersonName] = useState('')
   const [view, setView] = useState<'list' | 'calendar'>('list')
@@ -93,8 +93,8 @@ export default function App() {
 
   async function add(event: FormEvent) {
     event.preventDefault()
-    if (title.trim() && (await sync(() => api.create(title, dueDate)))) {
-      setTitle('')
+    if (text.trim() && (await sync(() => api.create(text, dueDate)))) {
+      setText('')
       setDueDate('')
     }
   }
@@ -115,8 +115,8 @@ export default function App() {
 
       <form onSubmit={add}>
         <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
           placeholder="Add a todo"
           aria-label="New todo"
           maxLength={200}
@@ -130,7 +130,7 @@ export default function App() {
           title="Due date"
           max="9999-12-31"
         />
-        <button type="submit" disabled={!title.trim()}>
+        <button type="submit" disabled={!text.trim()}>
           Add
         </button>
       </form>
@@ -166,7 +166,7 @@ export default function App() {
                       void sync(() => api.setCompleted(todo, completed))
                     }}
                   />
-                  <span>{todo.title}</span>
+                  <span>{todo.text}</span>
                 </label>
                 {todo.pinned && <small className="pinned">Pinned</small>}
                 <DueDate todo={todo} />
@@ -179,7 +179,7 @@ export default function App() {
                 />
                 <button
                   type="button"
-                  aria-label={`${todo.pinned ? 'Unpin' : 'Pin'} ${todo.title}`}
+                  aria-label={`${todo.pinned ? 'Unpin' : 'Pin'} ${todo.text}`}
                   onClick={() => void sync(() => (todo.pinned ? api.unpin(todo) : api.pin(todo)))}
                 >
                   {todo.pinned ? 'Unpin' : 'Pin'}
@@ -187,7 +187,7 @@ export default function App() {
                 <button
                   type="button"
                   className="remove"
-                  aria-label={`Delete ${todo.title}`}
+                  aria-label={`Delete ${todo.text}`}
                   onClick={() => void sync(() => api.remove(todo))}
                 >
                   Delete
@@ -202,7 +202,7 @@ export default function App() {
               <ul>
                 {data.archived.map((todo) => (
                   <li key={todo.id} className="done">
-                    <span>{todo.title}</span>
+                    <span>{todo.text}</span>
                     <DueDate todo={todo} />
                     <Assignee todo={todo} people={data.people} />
                     <button type="button" onClick={() => void sync(() => api.setCompleted(todo, false))}>

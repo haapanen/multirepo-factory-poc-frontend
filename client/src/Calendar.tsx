@@ -31,7 +31,7 @@ function Day({ date, day, todos }: { date: string; day: number; todos: Todo[] })
         <ul aria-label={`Due ${date}`}>
           {todos.map((todo) => (
             <li key={todo.id} className={todo.completedAt ? 'done' : undefined}>
-              <span>{todo.title}</span>
+              <span>{todo.text}</span>
               {isOverdue(todo) && <small className="overdue">Overdue</small>}
             </li>
           ))}
