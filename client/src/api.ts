@@ -4,6 +4,8 @@ export interface Todo {
   createdAt: string
   completedAt: string | null
   archivedAt: string | null
+  /** A calendar day as YYYY-MM-DD. */
+  dueDate: string | null
 }
 
 export interface ServiceInfo {
@@ -22,7 +24,9 @@ async function request<T>(url: string, method = 'GET', body?: unknown): Promise<
 
 export const api = {
   list: (archived: boolean) => request<Todo[]>(`/api/todos?archived=${archived}`),
-  create: (title: string) => request<Todo>('/api/todos', 'POST', { title }),
+  // An empty due date is left out of the body: the API rejects an empty string.
+  create: (title: string, dueDate: string) =>
+    request<Todo>('/api/todos', 'POST', { title, dueDate: dueDate || undefined }),
   setCompleted: (todo: Todo, completed: boolean) =>
     request<Todo>(`/api/todos/${todo.id}`, 'PUT', { title: todo.title, completed }),
   remove: (todo: Todo) => request<void>(`/api/todos/${todo.id}`, 'DELETE'),
