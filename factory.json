@@ -1,0 +1,6 @@
+{
+  "check": "./check",
+  "dependsOn": [
+    "api"
+  ]
+}
