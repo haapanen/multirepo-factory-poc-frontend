@@ -6,6 +6,8 @@ export interface Todo {
   archivedAt: string | null
   /** A calendar day as YYYY-MM-DD. */
   dueDate: string | null
+  /** The API never archives a pinned todo. */
+  pinned: boolean
 }
 
 export interface ServiceInfo {
@@ -29,6 +31,8 @@ export const api = {
     request<Todo>('/api/todos', 'POST', { title, dueDate: dueDate || undefined }),
   setCompleted: (todo: Todo, completed: boolean) =>
     request<Todo>(`/api/todos/${todo.id}`, 'PUT', { title: todo.title, completed }),
+  pin: (todo: Todo) => request<void>(`/api/todos/${todo.id}/pin`, 'POST'),
+  unpin: (todo: Todo) => request<void>(`/api/todos/${todo.id}/unpin`, 'POST'),
   remove: (todo: Todo) => request<void>(`/api/todos/${todo.id}`, 'DELETE'),
   gatewayInfo: () => request<ServiceInfo>('/info'),
   apiInfo: () => request<ServiceInfo>('/api/info'),

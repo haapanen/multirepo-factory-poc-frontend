@@ -125,7 +125,15 @@ export default function App() {
               />
               <span>{todo.title}</span>
             </label>
+            {todo.pinned && <small className="pinned">Pinned</small>}
             <DueDate todo={todo} />
+            <button
+              type="button"
+              aria-label={`${todo.pinned ? 'Unpin' : 'Pin'} ${todo.title}`}
+              onClick={() => void sync(() => (todo.pinned ? api.unpin(todo) : api.pin(todo)))}
+            >
+              {todo.pinned ? 'Unpin' : 'Pin'}
+            </button>
             <button
               type="button"
               className="remove"
