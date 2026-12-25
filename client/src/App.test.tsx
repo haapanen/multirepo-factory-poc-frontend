@@ -1,10 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import type { Todo } from './api'
+import type { Person, Todo } from './api'
 import App from './App'
 
 let todos: Todo[]
+let people: Person[]
 let calls: string[]
 let down: boolean
 
@@ -16,6 +17,7 @@ const todo = (id: number, title: string, rest: Partial<Todo> = {}): Todo => ({
   archivedAt: null,
   dueDate: null,
   pinned: false,
+  assigneeId: null,
   ...rest,
 })
 
@@ -29,6 +31,12 @@ function fakeFetch(url: string, init: RequestInit = {}): Promise<Response> {
 
   if (pathname === '/info') return Promise.resolve(Response.json({ source: 'test gateway' }))
   if (pathname === '/api/info') return Promise.resolve(Response.json({ source: 'test api' }))
+  if (pathname === '/api/people') {
+    if (method === 'GET') return Promise.resolve(Response.json(people))
+    const person: Person = { id: people.length + 11, name: body.name.trim() }
+    people.push(person)
+    return Promise.resolve(Response.json(person, { status: 201 }))
+  }
   if (method === 'GET') {
     const archived = searchParams.get('archived') === 'true'
     return Promise.resolve(Response.json(todos.filter((t) => (t.archivedAt !== null) === archived)))
@@ -39,6 +47,15 @@ function fakeFetch(url: string, init: RequestInit = {}): Promise<Response> {
     if (!target) return Promise.resolve(new Response(null, { status: 404 }))
     target.pinned = pin[2] === 'pin'
     if (target.pinned) target.archivedAt = null
+    return Promise.resolve(new Response(null, { status: 204 }))
+  }
+  const assign = /^\/api\/todos\/(\d+)\/(assign|unassign)$/.exec(pathname)
+  if (method === 'POST' && assign) {
+    const target = todos.find((t) => t.id === Number(assign[1]))
+    if (!target) return Promise.resolve(new Response(null, { status: 404 }))
+    if (assign[2] === 'assign' && !people.some((p) => p.id === body.personId))
+      return Promise.resolve(new Response(null, { status: 400 }))
+    target.assigneeId = assign[2] === 'assign' ? body.personId : null
     return Promise.resolve(new Response(null, { status: 204 }))
   }
   if (method === 'POST') {
@@ -59,6 +76,7 @@ function fakeFetch(url: string, init: RequestInit = {}): Promise<Response> {
 
 beforeEach(() => {
   todos = []
+  people = []
   calls = []
   down = false
   vi.stubGlobal('fetch', vi.fn(fakeFetch))
@@ -206,6 +224,96 @@ test('reopens an archived todo', async () => {
   expect(screen.queryByText(/^Archived/)).toBeNull()
 })
 
+const shownAssignee = (title: string) =>
+  screen.getByRole<HTMLSelectElement>('combobox', { name: `Assign ${title}` }).selectedOptions[0].textContent
+
+test('adds a person, offers them as an assignee and clears the input', async () => {
+  todos = [todo(1, 'Buy milk')]
+  people = [{ id: 11, name: 'Ada' }]
+  render(<App />)
+  const select = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Assign Buy milk' })
+  const input = screen.getByLabelText<HTMLInputElement>('New person')
+  const button = screen.getByRole<HTMLButtonElement>('button', { name: 'Add person' })
+  expect(input.maxLength).toBe(100)
+  expect(button.disabled).toBe(true)
+  await userEvent.type(input, '  ')
+  expect(button.disabled).toBe(true)
+  await userEvent.clear(input)
+  await userEvent.type(input, 'Grace')
+  await userEvent.click(button)
+
+  const section = within(screen.getByRole('region', { name: 'People' }))
+  expect(await section.findByText('Grace')).toBeTruthy()
+  expect(section.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ada', 'Grace'])
+  expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
+    ['', 'Unassigned'],
+    ['11', 'Ada'],
+    ['12', 'Grace'],
+  ])
+  await waitFor(() => expect(input.value).toBe(''))
+  expect(calls).toEqual(['POST /api/people {"name":"Grace"}'])
+})
+
+test('keeps the typed name when adding a person fails', async () => {
+  render(<App />)
+  await screen.findByText('Nothing left to do')
+  down = true
+  const input = screen.getByLabelText<HTMLInputElement>('New person')
+  await userEvent.type(input, 'Ada{Enter}')
+
+  await screen.findByRole('alert')
+  expect(input.value).toBe('Ada')
+})
+
+test('assigns, reassigns and unassigns a todo', async () => {
+  todos = [todo(1, 'Buy milk'), todo(2, 'Call mum', { assigneeId: 12 })]
+  people = [
+    { id: 11, name: 'Ada' },
+    { id: 12, name: 'Grace' },
+  ]
+  render(<App />)
+  const select = await screen.findByRole('combobox', { name: 'Assign Buy milk' })
+  expect(shownAssignee('Buy milk')).toBe('Unassigned')
+
+  for (const name of ['Ada', 'Grace', 'Unassigned']) {
+    await userEvent.selectOptions(select, name)
+    await waitFor(() => expect(shownAssignee('Buy milk')).toBe(name))
+  }
+  expect(shownAssignee('Call mum')).toBe('Grace')
+  expect(screen.getByRole('checkbox', { name: 'Buy milk' })).toBeTruthy()
+  expect(calls).toEqual([
+    'POST /api/todos/1/assign {"personId":11}',
+    'POST /api/todos/1/assign {"personId":12}',
+    'POST /api/todos/1/unassign',
+  ])
+})
+
+test('shows the assignee of an archived todo as text', async () => {
+  const done = { completedAt: '2026-01-02T00:00:00Z', archivedAt: '2026-01-02T00:00:00Z' }
+  todos = [todo(1, 'Buy milk', { ...done, assigneeId: 11 }), todo(2, 'Call mum', done)]
+  people = [{ id: 11, name: 'Ada' }]
+  render(<App />)
+  await userEvent.click(await screen.findByText('Archived (2)'))
+
+  const row = (title: string) => within(screen.getByText(title).closest('li')!)
+  expect(row('Buy milk').getByText('Assigned to Ada')).toBeTruthy()
+  expect(row('Call mum').queryByText(/assigned/i)).toBeNull()
+  expect(screen.queryByRole('combobox')).toBeNull()
+})
+
+test('shows a todo as unassigned when its assignee is not loaded', async () => {
+  const done = '2026-01-02T00:00:00Z'
+  todos = [
+    todo(1, 'Buy milk', { assigneeId: 99 }),
+    todo(2, 'Call mum', { assigneeId: 99, completedAt: done, archivedAt: done }),
+  ]
+  render(<App />)
+  await screen.findByRole('combobox', { name: 'Assign Buy milk' })
+
+  expect(shownAssignee('Buy milk')).toBe('Unassigned')
+  expect(screen.queryByText(/assigned to/i)).toBeNull()
+})
+
 test('keeps the picked due date when adding fails', async () => {
   render(<App />)
   await screen.findByText('Nothing left to do')
@@ -233,7 +341,7 @@ test('says so when the API cannot be reached, and keeps what was typed', async (
 
 const button = (name: string) => screen.getByRole('button', { name })
 const pressed = (name: string) => button(name).getAttribute('aria-pressed')
-const month = () => screen.getByRole('heading', { level: 2 }).textContent
+const month = () => screen.getByRole('heading', { level: 2, name: /^\w+ \d{4}$/ }).textContent
 const calendar = () => screen.getByRole('table', { name: month()! })
 const dayOf = (cell: Element | null) => cell?.querySelector('.day')?.textContent
 const titlesIn = (list: HTMLElement) =>
@@ -268,6 +376,7 @@ test('opens in the list view and switches between the views', async () => {
   expect([pressed('List'), pressed('Calendar')]).toEqual(['false', 'true'])
   expect(screen.getByText('1 left to do')).toBeTruthy()
   expect(screen.getByLabelText('New todo')).toBeTruthy()
+  expect(screen.getByRole('region', { name: 'People' })).toBeTruthy()
   expect(screen.getByText('test api')).toBeTruthy()
 
   await userEvent.click(button('List'))

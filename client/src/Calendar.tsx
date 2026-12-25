@@ -49,7 +49,7 @@ export default function Calendar({ todos }: { todos: Todo[] }) {
   const month = shown.getMonth()
 
   return (
-    <section className="calendar">
+    <div className="calendar">
       <div className="month">
         <button type="button" aria-label="Previous month" onClick={() => setShown(new Date(year, month - 1, 1))}>
           ‹
@@ -85,6 +85,6 @@ export default function Calendar({ todos }: { todos: Todo[] }) {
           ))}
         </tbody>
       </table>
-    </section>
+    </div>
   )
 }
