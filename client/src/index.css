@@ -108,7 +108,7 @@ li {
   border-bottom: 1px solid var(--line);
 }
 
-/* The basis keeps the title readable on a narrow screen: what does not fit next to it wraps. */
+/* The basis keeps the text readable on a narrow screen: what does not fit next to it wraps. */
 li label {
   display: flex;
   flex: 1 1 10rem;
@@ -121,7 +121,7 @@ li span {
   overflow-wrap: anywhere;
 }
 
-/* The title of an archived todo, which has no label. Keeps the date next to the button. */
+/* The text of an archived todo, which has no label. Keeps the date next to the button. */
 li > span {
   flex: 1;
   min-width: 0;
