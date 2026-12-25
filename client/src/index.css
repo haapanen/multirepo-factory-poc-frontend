@@ -39,6 +39,11 @@ h1 {
   font-size: 1.75rem;
 }
 
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
 header p {
   margin: 0;
   color: var(--muted);
@@ -121,7 +126,7 @@ li span {
   overflow-wrap: anywhere;
 }
 
-/* The title of an archived todo, which has no label. Keeps the date next to the button. */
+/* A person, or the title of an archived todo, which has no label. Keeps the date next to the button. */
 li > span {
   flex: 1;
   min-width: 0;
@@ -133,6 +138,17 @@ li input {
   margin: 0.2rem 0 0;
   flex-shrink: 0;
   accent-color: var(--accent);
+}
+
+li select {
+  max-width: 10rem;
+  padding: 0.25rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
 }
 
 .done span {
@@ -153,6 +169,13 @@ li input {
   font-size: 0.875rem;
 }
 
+.assignee {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
 .overdue {
   color: var(--danger);
   font-weight: 600;
@@ -164,6 +187,10 @@ li input {
 
 .error {
   color: var(--danger);
+}
+
+section {
+  margin-top: 2.5rem;
 }
 
 details {
