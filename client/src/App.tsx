@@ -1,23 +1,25 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { api, type Todo } from './api'
+import { api, type Person, type Todo } from './api'
 
 const POLL_MS = 3000
 
 interface Data {
   active: Todo[]
   archived: Todo[]
+  people: Person[]
   gatewaySource: string
   apiSource: string
 }
 
 async function load(): Promise<Data> {
-  const [active, archived, gateway, backend] = await Promise.all([
+  const [active, archived, people, gateway, backend] = await Promise.all([
     api.list(false),
     api.list(true),
+    api.people(),
     api.gatewayInfo(),
     api.apiInfo(),
   ])
-  return { active, archived, gatewaySource: gateway.source, apiSource: backend.source }
+  return { active, archived, people, gatewaySource: gateway.source, apiSource: backend.source }
 }
 
 // Today in the browser's time zone, as YYYY-MM-DD. toISOString() would give the day in UTC.
@@ -39,11 +41,40 @@ function DueDate({ todo }: { todo: Todo }) {
   )
 }
 
+// Undefined when unassigned, and also when the person is not loaded: the next poll corrects that.
+function assigneeOf(todo: Todo, people: Person[]): Person | undefined {
+  return people.find((p) => p.id === todo.assigneeId)
+}
+
+function AssigneeSelect(props: { todo: Todo; people: Person[]; onPick: (personId: number | null) => void }) {
+  const { todo, people, onPick } = props
+  return (
+    <select
+      aria-label={`Assign ${todo.text}`}
+      value={assigneeOf(todo, people)?.id ?? ''}
+      onChange={(e) => onPick(e.target.value === '' ? null : Number(e.target.value))}
+    >
+      <option value="">Unassigned</option>
+      {people.map((person) => (
+        <option key={person.id} value={person.id}>
+          {person.name}
+        </option>
+      ))}
+    </select>
+  )
+}
+
+function Assignee({ todo, people }: { todo: Todo; people: Person[] }) {
+  const person = assigneeOf(todo, people)
+  return person && <small className="assignee">{`Assigned to ${person.name}`}</small>
+}
+
 export default function App() {
   const [data, setData] = useState<Data>()
   const [error, setError] = useState<string>()
   const [text, setText] = useState('')
   const [dueDate, setDueDate] = useState('')
+  const [personName, setPersonName] = useState('')
 
   // Runs an optional change, then reloads, so the list always shows what the API holds.
   const sync = useCallback(async (change?: () => Promise<unknown>) => {
@@ -72,6 +103,11 @@ export default function App() {
       setText('')
       setDueDate('')
     }
+  }
+
+  async function addPerson(event: FormEvent) {
+    event.preventDefault()
+    if (personName.trim() && (await sync(() => api.createPerson(personName)))) setPersonName('')
   }
 
   const remaining = data?.active.filter((t) => !t.completedAt).length ?? 0
@@ -127,6 +163,13 @@ export default function App() {
             </label>
             {todo.pinned && <small className="pinned">Pinned</small>}
             <DueDate todo={todo} />
+            <AssigneeSelect
+              todo={todo}
+              people={data.people}
+              onPick={(personId) =>
+                void sync(() => (personId === null ? api.unassign(todo) : api.assign(todo, personId)))
+              }
+            />
             <button
               type="button"
               aria-label={`${todo.pinned ? 'Unpin' : 'Pin'} ${todo.text}`}
@@ -154,6 +197,7 @@ export default function App() {
               <li key={todo.id} className="done">
                 <span>{todo.text}</span>
                 <DueDate todo={todo} />
+                <Assignee todo={todo} people={data.people} />
                 <button type="button" onClick={() => void sync(() => api.setCompleted(todo, false))}>
                   Reopen
                 </button>
@@ -162,6 +206,29 @@ export default function App() {
           </ul>
         </details>
       )}
+
+      <section aria-labelledby="people">
+        <h2 id="people">People</h2>
+        <form onSubmit={addPerson}>
+          <input
+            value={personName}
+            onChange={(e) => setPersonName(e.target.value)}
+            placeholder="Add a person"
+            aria-label="New person"
+            maxLength={100}
+          />
+          <button type="submit" disabled={!personName.trim()}>
+            Add person
+          </button>
+        </form>
+        <ul>
+          {data?.people.map((person) => (
+            <li key={person.id}>
+              <span>{person.name}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {data && (
         <footer>
