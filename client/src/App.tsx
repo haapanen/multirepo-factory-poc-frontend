@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { api, type Person, type Todo } from './api'
+import Calendar from './Calendar'
+import { isOverdue } from './dates'
 
 const POLL_MS = 3000
 
@@ -22,18 +24,9 @@ async function load(): Promise<Data> {
   return { active, archived, people, gatewaySource: gateway.source, apiSource: backend.source }
 }
 
-// Today in the browser's time zone, as YYYY-MM-DD. toISOString() would give the day in UTC.
-function today(): string {
-  const now = new Date()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${now.getFullYear()}-${month}-${day}`
-}
-
 function DueDate({ todo }: { todo: Todo }) {
   if (!todo.dueDate) return null
-  // YYYY-MM-DD strings sort in calendar order.
-  const overdue = todo.completedAt === null && todo.dueDate < today()
+  const overdue = isOverdue(todo)
   return (
     <time className={overdue ? 'due overdue' : 'due'} dateTime={todo.dueDate}>
       {`${overdue ? 'Overdue' : 'Due'} ${todo.dueDate}`}
@@ -75,6 +68,7 @@ export default function App() {
   const [title, setTitle] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [personName, setPersonName] = useState('')
+  const [view, setView] = useState<'list' | 'calendar'>('list')
 
   // Runs an optional change, then reloads, so the list always shows what the API holds.
   const sync = useCallback(async (change?: () => Promise<unknown>) => {
@@ -147,64 +141,79 @@ export default function App() {
         </p>
       )}
 
-      <ul>
-        {data?.active.map((todo) => (
-          <li key={todo.id} className={todo.completedAt ? 'done' : undefined}>
-            <label>
-              <input
-                type="checkbox"
-                checked={todo.completedAt !== null}
-                onChange={(e) => {
-                  const completed = e.target.checked
-                  void sync(() => api.setCompleted(todo, completed))
-                }}
-              />
-              <span>{todo.title}</span>
-            </label>
-            {todo.pinned && <small className="pinned">Pinned</small>}
-            <DueDate todo={todo} />
-            <AssigneeSelect
-              todo={todo}
-              people={data.people}
-              onPick={(personId) =>
-                void sync(() => (personId === null ? api.unassign(todo) : api.assign(todo, personId)))
-              }
-            />
-            <button
-              type="button"
-              aria-label={`${todo.pinned ? 'Unpin' : 'Pin'} ${todo.title}`}
-              onClick={() => void sync(() => (todo.pinned ? api.unpin(todo) : api.pin(todo)))}
-            >
-              {todo.pinned ? 'Unpin' : 'Pin'}
-            </button>
-            <button
-              type="button"
-              className="remove"
-              aria-label={`Delete ${todo.title}`}
-              onClick={() => void sync(() => api.remove(todo))}
-            >
-              Delete
-            </button>
-          </li>
-        ))}
-      </ul>
+      <div className="views">
+        <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>
+          List
+        </button>
+        <button type="button" aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>
+          Calendar
+        </button>
+      </div>
 
-      {data && data.archived.length > 0 && (
-        <details>
-          <summary>Archived ({data.archived.length})</summary>
+      {view === 'calendar' ? (
+        <Calendar todos={data?.active ?? []} />
+      ) : (
+        <>
           <ul>
-            {data.archived.map((todo) => (
-              <li key={todo.id} className="done">
-                <span>{todo.title}</span>
+            {data?.active.map((todo) => (
+              <li key={todo.id} className={todo.completedAt ? 'done' : undefined}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={todo.completedAt !== null}
+                    onChange={(e) => {
+                      const completed = e.target.checked
+                      void sync(() => api.setCompleted(todo, completed))
+                    }}
+                  />
+                  <span>{todo.title}</span>
+                </label>
+                {todo.pinned && <small className="pinned">Pinned</small>}
                 <DueDate todo={todo} />
-                <Assignee todo={todo} people={data.people} />
-                <button type="button" onClick={() => void sync(() => api.setCompleted(todo, false))}>
-                  Reopen
+                <AssigneeSelect
+                  todo={todo}
+                  people={data.people}
+                  onPick={(personId) =>
+                    void sync(() => (personId === null ? api.unassign(todo) : api.assign(todo, personId)))
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label={`${todo.pinned ? 'Unpin' : 'Pin'} ${todo.title}`}
+                  onClick={() => void sync(() => (todo.pinned ? api.unpin(todo) : api.pin(todo)))}
+                >
+                  {todo.pinned ? 'Unpin' : 'Pin'}
+                </button>
+                <button
+                  type="button"
+                  className="remove"
+                  aria-label={`Delete ${todo.title}`}
+                  onClick={() => void sync(() => api.remove(todo))}
+                >
+                  Delete
                 </button>
               </li>
             ))}
           </ul>
-        </details>
+
+          {data && data.archived.length > 0 && (
+            <details>
+              <summary>Archived ({data.archived.length})</summary>
+              <ul>
+                {data.archived.map((todo) => (
+                  <li key={todo.id} className="done">
+                    <span>{todo.title}</span>
+                    <DueDate todo={todo} />
+                    <Assignee todo={todo} people={data.people} />
+                    <button type="button" onClick={() => void sync(() => api.setCompleted(todo, false))}>
+                      Reopen
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
       )}
 
       <section aria-labelledby="people">
