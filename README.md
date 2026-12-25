@@ -1,7 +1,7 @@
-# multirepo-poc-frontend
+# multirepo-factory-poc-frontend
 
 A React todo app (`client/`, Vite) behind a .NET YARP gateway (`src/Gateway/`). Normally started by
-[multirepo-poc-orchestrator](https://github.com/haapanen/multirepo-poc-orchestrator).
+[multirepo-factory-poc-orchestrator](https://github.com/haapanen/multirepo-factory-poc-orchestrator).
 
 The gateway always proxies `/api` to the API. The rest depends on where it runs:
 
