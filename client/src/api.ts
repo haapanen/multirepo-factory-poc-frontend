@@ -41,6 +41,8 @@ export const api = {
   pin: (todo: Todo) => request<void>(`/api/todos/${todo.id}/pin`, 'POST'),
   unpin: (todo: Todo) => request<void>(`/api/todos/${todo.id}/unpin`, 'POST'),
   remove: (todo: Todo) => request<void>(`/api/todos/${todo.id}`, 'DELETE'),
+  // Includes pinned and archived todos.
+  removeAll: () => request<void>('/api/todos', 'DELETE'),
   assign: (todo: Todo, personId: number) =>
     request<void>(`/api/todos/${todo.id}/assign`, 'POST', { personId }),
   unassign: (todo: Todo) => request<void>(`/api/todos/${todo.id}/unassign`, 'POST'),

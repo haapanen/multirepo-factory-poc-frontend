@@ -189,6 +189,11 @@ li select {
   color: var(--danger);
 }
 
+/* The negative margin offsets the button's padding, so its text lines up with the lists. */
+.clear {
+  margin: 1.5rem 0 0 -0.5rem;
+}
+
 .views {
   display: flex;
   gap: 0.25rem;

@@ -99,6 +99,12 @@ export default function App() {
     }
   }
 
+  function clearAll() {
+    if (window.confirm('Delete all todos, including pinned and archived ones? This cannot be undone.')) {
+      void sync(api.removeAll)
+    }
+  }
+
   async function addPerson(event: FormEvent) {
     event.preventDefault()
     if (personName.trim() && (await sync(() => api.createPerson(personName)))) setPersonName('')
@@ -214,6 +220,12 @@ export default function App() {
             </details>
           )}
         </>
+      )}
+
+      {data && data.active.length + data.archived.length > 0 && (
+        <button type="button" className="remove clear" onClick={clearAll}>
+          Clear all todos
+        </button>
       )}
 
       <section aria-labelledby="people">
