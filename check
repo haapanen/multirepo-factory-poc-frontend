@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Everything that must pass before a change can be merged. CI runs this same script.
+set -euo pipefail
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+
+# Use the Node version in .nvmrc, through nvm when another one is active.
+if [[ "$(node --version 2>/dev/null)" != "v$(cat .nvmrc)."* ]]; then
+  set +u
+  . "${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+  nvm use
+  set -u
+fi
+
+(cd client && npm ci --no-audit --no-fund && npm run lint && npm run build && npm test)
+dotnet test --project tests/Gateway.Tests
