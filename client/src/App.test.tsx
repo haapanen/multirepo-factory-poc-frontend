@@ -15,6 +15,7 @@ const todo = (id: number, title: string, rest: Partial<Todo> = {}): Todo => ({
   completedAt: null,
   archivedAt: null,
   dueDate: null,
+  pinned: false,
   ...rest,
 })
 
@@ -31,6 +32,14 @@ function fakeFetch(url: string, init: RequestInit = {}): Promise<Response> {
   if (method === 'GET') {
     const archived = searchParams.get('archived') === 'true'
     return Promise.resolve(Response.json(todos.filter((t) => (t.archivedAt !== null) === archived)))
+  }
+  const pin = /^\/api\/todos\/(\d+)\/(pin|unpin)$/.exec(pathname)
+  if (method === 'POST' && pin) {
+    const target = todos.find((t) => t.id === Number(pin[1]))
+    if (!target) return Promise.resolve(new Response(null, { status: 404 }))
+    target.pinned = pin[2] === 'pin'
+    if (target.pinned) target.archivedAt = null
+    return Promise.resolve(new Response(null, { status: 204 }))
   }
   if (method === 'POST') {
     const created = todo(todos.length + 1, body.title, { dueDate: body.dueDate ?? null })
@@ -136,6 +145,54 @@ test('deletes a todo', async () => {
 
   await waitFor(() => expect(screen.queryByText('Buy milk')).toBeNull())
   expect(calls).toEqual(['DELETE /api/todos/1'])
+})
+
+test('pins a todo', async () => {
+  todos = [todo(1, 'Buy milk')]
+  render(<App />)
+  const pin = await screen.findByRole('button', { name: 'Pin Buy milk' })
+  expect(pin.textContent).toBe('Pin')
+  expect(screen.queryByText('Pinned')).toBeNull()
+  await userEvent.click(pin)
+
+  expect(await screen.findByText('Pinned')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Unpin Buy milk' }).textContent).toBe('Unpin')
+  expect(screen.queryByRole('button', { name: 'Pin Buy milk' })).toBeNull()
+  expect(screen.getByRole('checkbox', { name: 'Buy milk' })).toBeTruthy()
+  expect(calls).toEqual(['POST /api/todos/1/pin'])
+})
+
+test('unpins a completed todo', async () => {
+  todos = [todo(1, 'Buy milk', { pinned: true, completedAt: '2026-01-02T00:00:00Z' })]
+  render(<App />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Unpin Buy milk' }))
+
+  expect(await screen.findByRole('button', { name: 'Pin Buy milk' })).toBeTruthy()
+  expect(screen.queryByText('Pinned')).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Unpin Buy milk' })).toBeNull()
+  expect(calls).toEqual(['POST /api/todos/1/unpin'])
+})
+
+test('marks only the pinned todo and keeps the order', async () => {
+  todos = [todo(1, 'Buy milk'), todo(2, 'Call mum', { pinned: true })]
+  render(<App />)
+  const mark = await screen.findByText('Pinned')
+
+  expect(mark.closest('li')).toBe(screen.getByText('Call mum').closest('li'))
+  expect(screen.getByRole('button', { name: 'Pin Buy milk' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Unpin Call mum' })).toBeTruthy()
+  const titles = screen.getAllByRole('checkbox').map((c) => c.closest('label')!.textContent)
+  expect(titles).toEqual(['Buy milk', 'Call mum'])
+})
+
+test('shows no pin button for an archived todo', async () => {
+  const done = '2026-01-02T00:00:00Z'
+  todos = [todo(1, 'Buy milk', { completedAt: done, archivedAt: done })]
+  render(<App />)
+  await userEvent.click(await screen.findByText('Archived (1)'))
+
+  expect(screen.getByText('Reopen')).toBeTruthy()
+  expect(screen.queryByText(/pin/i)).toBeNull()
 })
 
 test('reopens an archived todo', async () => {
